@@ -115,6 +115,10 @@ for hyperparameter selection.
 
 ## Reproducing the paper workflow
 
+An optional AlphaGenome 2 single-cell-encoder adapter is documented in
+[ALPHAGENOME.md](docs/ALPHAGENOME.md). It requires a separate API key and
+Python 3.11+; this extension is not evidence of an additional paper result.
+
 The recommended order is:
 
 1. prepare provider metadata and frozen embeddings;

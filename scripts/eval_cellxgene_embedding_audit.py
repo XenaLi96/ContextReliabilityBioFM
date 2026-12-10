@@ -400,6 +400,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-probe-classes", type=int, default=30)
     parser.add_argument("--min-holdout-cells", type=int, default=200)
     parser.add_argument("--min-holdout-labels", type=int, default=2)
+    parser.add_argument("--exclude-heldout-donors", action="store_true",
+                        help="Also exclude held-out-context donor IDs from training")
     parser.add_argument("--group-dro-epochs", type=int, default=250)
     parser.add_argument("--group-dro-lr", type=float, default=0.02)
     parser.add_argument("--group-dro-weight-decay", type=float, default=1e-3)
@@ -622,7 +624,9 @@ def run_leave_one_context(
     group_dro_epochs: int,
     group_dro_lr: float,
     group_dro_weight_decay: float,
+    exclude_heldout_donors: bool = False,
 ) -> Tuple[List[Dict[str, object]], List[Dict[str, object]], List[Dict[str, object]], List[Dict[str, object]]]:
+    # This function's optional isolation does not change historical default runs.
     metric_rows: List[Dict[str, object]] = []
     pred_rows: List[Dict[str, object]] = []
     skipped_rows: List[Dict[str, object]] = []
@@ -638,6 +642,13 @@ def run_leave_one_context(
             test_idx = np.flatnonzero(test_mask)
             train_idx = np.flatnonzero(~test_mask)
             prefix = {"split_type": "leave_one_context", "context_field": field, "context_value": context_value}
+            if exclude_heldout_donors:
+                overlapping = np.isin(groups, np.unique(groups[test_idx]))
+                prefix["excluded_overlapping_train_cells"] = int(np.sum(~test_mask & overlapping))
+                train_idx = np.flatnonzero(~test_mask & ~overlapping)
+                prefix["donor_isolation"] = "heldout_context_and_donor_disjoint"
+                if np.intersect1d(groups[train_idx], groups[test_idx]).size:
+                    raise RuntimeError("Held-out donor IDs remain in training.")
             if len(test_idx) < min_holdout_cells:
                 skipped_rows.append({**prefix, "reason": "too_few_holdout_cells", "n_test_cells": int(len(test_idx))})
                 continue
@@ -754,6 +765,7 @@ def main() -> None:
         methods=args.methods,
         context_fields=args.context_fields,
         leave_one_fields=args.leave_one_context_fields,
+        exclude_heldout_donors=args.exclude_heldout_donors,
         min_holdout_cells=args.min_holdout_cells,
         min_holdout_labels=args.min_holdout_labels,
         seed=args.seed,
@@ -786,6 +798,7 @@ def main() -> None:
         "methods": list(args.methods),
         "mitigation_context_field": args.mitigation_context_field,
         "n_folds": int(n_folds),
+        "exclude_heldout_donors": bool(args.exclude_heldout_donors),
         "context_probe_rows": int(len(probe_rows)),
         "context_probe_skipped": probe_skipped,
         "patient_level_gaps": gap_rows,
