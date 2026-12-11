@@ -413,13 +413,15 @@ def main():
     parser.add_argument("action", choices=["prepare", "linear", "intervene"])
     parser.add_argument("--project-root", type=Path, default=Path.cwd())
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--source-h5ad", type=Path, default=Path("/extra/zhanglab0/scRNAData/CELLxGENE/homo_sapiens/bone_marrow.h5ad"))
+    parser.add_argument("--source-h5ad", type=Path, help="Raw bone-marrow AnnData path; required for prepare only.")
     parser.add_argument("--seed", type=int, default=20260612)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--priority-bd", action="store_true")
     args = parser.parse_args()
+    if args.action == "prepare" and args.source_h5ad is None:
+        parser.error("prepare requires --source-h5ad; no machine-specific data path is assumed")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     {"prepare": prepare, "linear": linear_controls, "intervene": intervene}[args.action](args)
 
