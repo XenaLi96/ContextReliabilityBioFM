@@ -517,15 +517,14 @@ def consistency_pref_loss(class_logits: torch.Tensor, y: torch.Tensor, c: torch.
         if idx.numel() < 2:
             continue
         contexts = c[idx]
-        pairs: List[Tuple[int, int]] = []
-        for i in idx.tolist():
-            candidates = idx[contexts != c[i]]
-            if candidates.numel() > 0:
-                pairs.append((i, int(candidates[0].item())))
-        if not pairs:
+        different = contexts[:, None] != contexts[None, :]
+        valid = different.any(dim=1)
+        if not torch.any(valid):
             continue
-        left = torch.tensor([p[0] for p in pairs], dtype=torch.long, device=class_logits.device)
-        right = torch.tensor([p[1] for p in pairs], dtype=torch.long, device=class_logits.device)
+        # Same first-other-context partner as the original cell loop, without
+        # a GPU-to-host synchronization for every individual anchor cell.
+        left = idx[valid]
+        right = idx[different.to(torch.int64).argmax(dim=1)[valid]]
         losses.append(nn.functional.mse_loss(probs[left], probs[right]))
     if not losses:
         return class_logits.new_tensor(0.0)
@@ -1286,6 +1285,8 @@ def weighted_context_regularizer(
     args: argparse.Namespace,
 ) -> torch.Tensor:
     total = reg_losses.new_tensor(0.0)
+    if reg_losses.numel() < 2:
+        return total
     if weights["fair"]:
         total = total + weights["fair"] * group_loss_variance(reg_losses, reg_y, reg_c)
     if weights["supcon"]:
@@ -1320,10 +1321,10 @@ def regularizer_view(
     z: torch.Tensor,
     support_gated: bool,
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-    supported = supported_tensors(support_mask, sample_losses, y, c, logits, z)
-    if support_gated and supported is not None:
-        reg_losses, reg_y, reg_c, reg_logits, reg_z = supported
-        return reg_losses, reg_y, reg_c, reg_logits, reg_z
+    if support_gated:
+        # An empty/one-cell eligible minibatch must NOT fall back to all cells.
+        mask = support_mask.to(dtype=torch.bool)
+        return tuple(tensor[mask] for tensor in (sample_losses, y, c, logits, z))
     return sample_losses, y, c, logits, z
 
 
@@ -1745,9 +1746,9 @@ def train_predict(
                     args.scea_cvar_fraction,
                 )
             if weights["adv"] and n_contexts > 1:
-                supported = supported_tensors(sb, sample_losses, yb, cb, logits, z)
-                if support_gated_method and supported is not None:
-                    loss = loss + weights["adv"] * ctx_ce(context_logits[sb], cb[sb])
+                if support_gated_method:
+                    if int(sb.sum().item()) >= 2:
+                        loss = loss + weights["adv"] * ctx_ce(context_logits[sb], cb[sb])
                 else:
                     loss = loss + weights["adv"] * ctx_ce(context_logits, cb)
             context_views = [

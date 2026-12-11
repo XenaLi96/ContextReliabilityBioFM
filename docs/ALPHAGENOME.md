@@ -89,6 +89,76 @@ Keep new-model tests in a separately declared statistical family, or rerun
 the complete multiple-testing correction when merging with historical
 results. Do not simply append new rows to the paper's 43/50 headline.
 
+## Cached-embedding BD follow-up (no API key required)
+
+`run_alphagenome2_bd_followup.py` adds training-only HVG/PCA controls and
+matched-head interventions. Set `--project-root` to the research workspace
+containing `data/alphagenome2_bone_marrow/` from the preceding audit. Output
+data remain outside this repository; the following commands never call the
+hosted model.
+
+```bash
+python scripts/run_alphagenome2_bd_followup.py prepare \
+  --project-root /path/to/research-workspace \
+  --source-h5ad /path/to/bone_marrow.h5ad --output-dir /path/to/followup
+python scripts/run_alphagenome2_bd_followup.py linear \
+  --project-root /path/to/research-workspace --output-dir /path/to/followup
+python scripts/analyze_alphagenome2_bd_consequences.py markers \
+  --project-root /path/to/research-workspace --output-dir /path/to/followup
+python scripts/run_alphagenome2_bd_followup.py intervene \
+  --project-root /path/to/research-workspace --output-dir /path/to/followup \
+  --seed 20260612 --epochs 20 --device cuda
+python scripts/analyze_alphagenome2_bd_consequences.py abundance \
+  --project-root /path/to/research-workspace --output-dir /path/to/followup
+python scripts/summarize_alphagenome2_bd_followup.py \
+  --output-dir /path/to/followup
+```
+
+Repeat `intervene` for seeds 20260612 through 20260616; different seeds can
+use independent GPUs. This stage needs PyTorch but not the AlphaGenome SDK.
+Use `--resume --priority-bd` after an interruption. Each completed method is
+validated against frozen test cell IDs, labels and donors, then skipped;
+atomic checkpoints and a per-seed file lock prevent partial overwrites and
+duplicate workers. Legacy checkpoint files are backed up under `before_resume`.
+For long jobs on the configured UCI cluster, use
+`slurm/run_alphagenome2_bd_followup.sbatch`, with the research workspace,
+output directory and Python interpreter supplied through the documented
+environment variables in that script. A dependent
+`slurm/summarize_alphagenome2_bd_followup.sbatch` can run after the array.
+Scheduler submissions are independent of the interactive tool session.
+The original downstream CV cell IDs are frozen, and every leave-one split
+excludes held-out donor identifiers. Inner validation is donor-disjoint and
+uses training data only; it does not simulate an unseen assay.
+
+The three controls share the same class-balanced logistic head. The primary
+PCA fits gene selection, scaling and principal components on training cells.
+The separately named `BD_panel_PCA_diagnostic` uses the *unlabeled* target
+gene union to match feature coverage, so it is a transductive diagnostic,
+not a training-only deployment baseline. No official scVI result is implied.
+
+The intervention study shares the established projector/head across ERM,
+LC-Reweight, SCA-Align and GroupDRO, with three training-only validation
+trials and one full-training refit per method/seed/split. LC and SCA use
+identical unclipped supervised weights in this controlled follow-up, rather
+than historical SCA-only clipping. All candidates and chosen configurations
+are saved, not just winners on test performance.
+
+The support gate now explicitly abstains when a minibatch contains zero or
+one supported cell; it never falls back to unsupported cells. Regression
+tests cover this boundary. The consistency loss's first-other-context pairing
+is vectorized without changing its value or gradient. Existing historical
+predictions are not rewritten by these source fixes.
+
+Marker scores reuse encoder input measurements and are not independent
+biological validation. Modules need two detected prespecified markers;
+unmeasured panel genes are not biological zeroes. Abundance reconstruction
+corrects the original donor/label sampling caps using source stratum counts,
+qualifies donor units by dataset/assay, and requires 90% stratum coverage.
+It describes the six selected lineages, not all bone-marrow cell populations.
+The abundance analysis ignores unfinished seed checkpoints.
+The final summary requires all five completed seeds and saves paired donor
+effect intervals plus a review PDF/PNG. Neither script modifies the paper.
+
 ## Tests
 
 `tests/test_alphagenome2_extraction.py` uses synthetic data and fake API
