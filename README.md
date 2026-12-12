@@ -121,6 +121,8 @@ Python 3.11+; this extension is not evidence of an additional paper result.
 The cached, fixed-manuscript-recipe repair test and its strict versus historical
 protocol boundaries are described in [AG2_PAPER_RECIPE.md](docs/AG2_PAPER_RECIPE.md).
 That follow-up requires no API key or additional API calls.
+An exploratory [source-only projection study](docs/AG2_SUPPORT_PROJECTION.md)
+uses the same cached holdouts and adds a separate preprocessing control.
 
 The recommended order is:
 
