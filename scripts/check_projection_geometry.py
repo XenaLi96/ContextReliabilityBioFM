@@ -58,7 +58,11 @@ def geometry(args):
                 pairs = rectangles(scaler.transform(x[test.index]), test)
                 if not pairs:
                     continue
-                if args.protected:
+                if args.replicated:
+                    from replicated_projection import bases as replicated_bases
+                    opts, _ = replicated_bases(z, train)
+                    directions = [(arm, basis, None) for arm, basis in opts.items()]
+                elif args.protected:
                     opts, _ = bases(z, train)
                     directions = [(arm, basis, None) for arm, basis in opts.items()]
                 else:
@@ -70,6 +74,8 @@ def geometry(args):
                                      **values.mean().to_dict()))
     raw = pd.DataFrame(rows)
     prefix = "protected_geometry" if args.protected else "geometry"
+    if args.replicated:
+        prefix = "replicated_geometry"
     raw.to_csv(args.out/f"{prefix}_detail.csv", index=False, mode="x")
     raw["difference"] = raw.technology - raw.lineage
     raw.groupby(["key", "study", "arm"]).mean().drop(columns="seed").to_csv(
@@ -80,5 +86,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     for field in ["data", "ag", "out", "fm"]:
         p.add_argument("--"+field, type=Path, required=True)
-    p.add_argument("--protected", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--protected", action="store_true")
+    mode.add_argument("--replicated", action="store_true")
     geometry(p.parse_args())

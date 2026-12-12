@@ -219,3 +219,79 @@ done
   grids (at least five cells per corner) within each held donor. Average
   fractional losses over edges, grids, then donors. This measures geometry
   of frozen features, not a validated biological or causal effect.
+
+## Training-only replicated assay projection (exploratory)
+
+A single preprocessing fit, no target assay or target labels required:
+
+```python
+from replicated_projection import fit_replicated  # scripts on PYTHONPATH
+
+transform = fit_replicated(x_train, train_metadata)
+z_train = transform.transform(x_train)
+z_test = transform.transform(x_test)
+```
+
+Pass a cell-by-feature array and a row-aligned DataFrame with cell_index,
+label, donor_id and assay. Separate train and test donors before fitting.
+The caller trains one ordinary classifier on z_train. The transform uses
+the training scaler even when no direction is eligible. Inspect
+transform.diagnostics and transform.validation (pair audit records;
+these are training checks, not held-out comparisons).
+
+Start with the same 20 observed cells and 5 donors per label and assay.
+Each assay pair needs two or more common eligible labels. For label y,
+form the difference between assay-specific means of donor centroids.
+For every pair of labels, measure agreement as the dot product of their
+two shifts, expanding into four signed mean cross-products and excluding
+same-donor terms separately in each. For each label require strictly
+positive average agreement with the others, both overall and after
+deleting any donor ID across all terms. Delete-one checks keep the
+original eligible labels fixed. They do not establish independence or
+give a p-value. A pair that passes contributes one vector: the mean of
+the unit-length label shifts. Remove the span of the resulting vectors.
+Shared shifts may encode study composition, not only acquisition effects.
+
+### Reproduce with the private inputs described above
+
+Use a new REP directory. Use CUDA for the cross-tissue transfer runner.
+The comparison trains several matched heads for evaluation only. It reuses
+identical subspaces; it does not choose between fits based on test scores.
+The paper keys 08 through 22 use the 15 non-marrow strict archived rows.
+Results on this previously examined data are retrospective.
+
+```bash
+cfg=("${common[@]}" --paper "$PAPER" --ag "$AG" --prepared "$PREPARED")
+for key in paper05 paper07 ag_dataset_id_leave nk bd paper{08..22}; do
+  python scripts/run_replicated_projection.py "${cfg[@]}" --out "$REP/raw" --key "$key"
+done
+for key in paper05 paper07 ag_dataset_id_leave nk bd; do
+  python scripts/run_replicated_projection.py "${cfg[@]}" --out "$REP/span" --individual --key "$key"
+done
+for part in marrow transfer span; do
+  python scripts/summarize_replicated_projection.py --out "$REP" --part "$part"
+done
+python scripts/check_projection_geometry.py --replicated --out "$REP" \
+  --data "$DATA" --fm "$FM" --ag "$AG"
+for task in assay__holdout{0..2} dataset_id__holdout{0..4}; do
+  python scripts/check_replicated_ag2.py --ag "$AG" --task "$task" --out "$REP/ag2"
+done
+python scripts/check_replicated_ag2.py --out "$REP/ag2"
+```
+
+- ERM is the standardized baseline, assay the full source offset span,
+  pooled the shared unit-mean directions before the stability check, and
+  replicated after it. The additional span/stable_span analyses use all
+  individual offsets for eligible multi-label pairs instead of their mean.
+  Report them as post-hoc ablations. Ranks describe the removed space.
+- Marrow pairs reuse the dual-study and stress protocols. Metrics are
+  percentages or percentage points. In advantages tables positive is
+  better. In transfer tables average row scores over seeds, keeping the
+  scVI-style controls separate. Study-only policies predeclare the
+  deployment axis; they do not infer it from embeddings.
+- The post-hoc AG2 scope check includes all eight fixed contexts. It uses
+  source study validation partitions and identical initialization across
+  arms, including when holding out an assay. Average three matched-rank
+  isotropic control draws per seed before aggregating. Report the six
+  remaining contexts separately from the known NK and BD cases. No
+  independent replication or lineage ground truth is implied.
