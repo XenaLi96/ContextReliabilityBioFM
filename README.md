@@ -125,6 +125,9 @@ An exploratory [source-only projection study](docs/AG2_SUPPORT_PROJECTION.md)
 uses the same cached holdouts and adds a separate preprocessing control.
 The [paired transfer check](docs/PAPER_PROJECTION_TRANSFER.md) applies that
 fixed step to the original marrow and cross-tissue cell benchmarks.
+An optional [training-only projection switch](docs/PROJECTION_SWITCH.md)
+decides whether to use that preprocessing step before fitting the head.
+It does not change the published recipe or use deployment examples.
 
 The recommended order is:
 
