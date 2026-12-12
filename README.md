@@ -131,6 +131,9 @@ It does not change the published recipe or use deployment examples.
 The separate [one-head selector](docs/AUTO_SCA.md) chooses ERM,
 LC-Reweight or SCA-Align before fitting a single downstream head.
 This is an exploratory evaluation, not a new benchmark default.
+The [contrast resolution pilot](docs/CONTRAST_RESOLUTION.md) uses a
+source-only correction to measure biological differences across contexts.
+It includes paired ERM comparisons, validation fallback and joint study holdouts.
 
 The recommended order is:
 
