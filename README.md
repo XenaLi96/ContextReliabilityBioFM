@@ -128,6 +128,9 @@ fixed step to the original marrow and cross-tissue cell benchmarks.
 An optional [training-only projection switch](docs/PROJECTION_SWITCH.md)
 decides whether to use that preprocessing step before fitting the head.
 It does not change the published recipe or use deployment examples.
+The separate [one-head selector](docs/AUTO_SCA.md) chooses ERM,
+LC-Reweight or SCA-Align before fitting a single downstream head.
+This is an exploratory evaluation, not a new benchmark default.
 
 The recommended order is:
 
