@@ -100,3 +100,69 @@ python scripts/evaluate_contrast_resolution.py --data "$DATA" --fm "$FM" \
 - Summary and endpoint tables use percentages or percentage points, except
   soft_swap_risk (dimensionless), active/accepted (fractions). Decision logs
   contain validation fractions. Private predictions and metadata stay local.
+
+## Matched benchmark and stress tests
+
+The follow-up uses the same 6 dual-study holdouts, five seeds, frozen
+marrow features, development and validation splits and head initialization
+for Geneformer, scGPT and the cached AG2 UMI cell encoder. Use the same
+environment as above. Set AG to the AG2 strict paper recipe root, PREPARED
+to the AG2 BD follow-up directory containing source_stratum_counts.csv, and
+BENCH to a fresh private output directory. No API calls are needed.
+
+```bash
+for seed in {20260612..20260616}; do
+  for key in paper05 paper07 ag_dataset_id_leave; do
+    python scripts/benchmark_crl.py "${common[@]}" --ag "$AG" --out "$BENCH/matched" \
+      --key "$key" --seed "$seed"
+    python scripts/benchmark_crl.py "${common[@]}" --ag "$AG" --out "$BENCH/projected" \
+      --key "$key" --seed "$seed" --projection-only
+  done
+  python scripts/check_crl_nk.py --ag "$AG" --prepared "$PREPARED" \
+    --seed "$seed" --out "$BENCH/nk"
+done
+```
+
+Optional pathology diagnostic: run the following from the working directory
+where the TCGA summaries' relative paths resolve. REPO is the absolute
+repository root. Supply the [pathology inventory](OVERALL_PERFORMANCE.md).
+
+```bash
+for model in conch hoptimus0 uni virchow2; do
+  python "$REPO/scripts/check_crl_pathology.py" --data "$DATA" --model "$model" \
+    --out "$BENCH/sites"
+done
+python "$REPO/scripts/summarize_crl_benchmark.py" --out "$BENCH" --pilot "$OUT"
+```
+
+`--pilot` checks paired outputs against the prior pilot; omit it if unavailable.
+The summarizer expects complete files for each requested evaluation. It fails
+closed if a pathology comparison becomes trainable: this particular summary
+is a fallback-only analysis, not an estimate of intervention effectiveness.
+
+- LC, SCA and GroupDRO use the paper's fixed objectives, same initialization,
+  ordering, development set, and 20 epochs as the CRL baseline. GroupDRO here
+  is CE plus maximum minibatch context CE (zero extra term with one group).
+  CRL needs extra source cross-fitting, not the same total compute.
+- Temperature scaling minimizes source OOF negative log likelihood with one
+  positive scalar. Direct donor MAE uses the same OOF predictions, output
+  mask, residual, norm constraint, steps and validation veto as CRL; only
+  the objective changes. Raw controls bypass the veto (diagnostic only).
+  The projection-only run is post-hoc sensitivity: it uses additional
+  assay metadata on development donors only, not the held-out studies.
+- Pair results: distortion is absolute monocyte contrast error, all_distortion
+  averages over labels. MAE averages donor absolute errors across labels then
+  studies. BA pools cells within the pair and worst takes the lower study BA.
+  Report percentages and percentage points. In advantages.csv positive means
+  CRL has smaller error. min_drop/max_drop remove each study's comparisons
+  **from scoring**, with fits fixed; not an independent replication.
+- NK is a selected historical failure, not the primary endpoint. Withhold
+  study 1b9d and source-overlapping donors. Repeat paired comparisons using
+  assay-stratified source mass and development-only projection controls;
+  measure recall on 541 annotated NK cells, errors to B precursors and the
+  NK minus monocyte abundance contrast across five donors.
+- Pathology uses the original evaluation roster (25 patients and 8 per
+  class), simultaneous two-site exclusion, 20/5 training support and a
+  shared head per pair/seed. Count sign reversals after averaging estimates
+  over seeds. Reference ties are reported, not reversals. Do not compare
+  counts to leave-one-site logistic calibration as an intervention effect.

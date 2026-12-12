@@ -178,7 +178,7 @@ class Fitted:
         return logits.softmax(dim=1).cpu().numpy()
 
 
-def _fit_base(x, y, c, k, seed, args):
+def _fit_base(x, y, c, k, seed, args, batch_objective=None):
     from train_support_calibrated_interventions import ProjectorHead
     from paper_projection_fit import orders
 
@@ -193,14 +193,18 @@ def _fit_base(x, y, c, k, seed, args):
     batches = list(orders(len(y), args.batch_size, seed, args.epochs))
     for batch in batches:
         idx = torch.as_tensor(batch, device=args.device)
-        loss = nn.functional.cross_entropy(head(features[idx])[0], target[idx])
+        logits, _, z = head(features[idx])
+        if batch_objective is None:
+            loss = nn.functional.cross_entropy(logits, target[idx])
+        else:
+            loss = batch_objective(idx, logits, z, target[idx])
         opt.zero_grad(set_to_none=True)
         loss.backward()
         opt.step()
     return scaler, head.eval().requires_grad_(False)
 
 
-def fit(x, label, context, donor, args, seed, cfg=Config(), mass=None):
+def fit(x, label, context, donor, args, seed, cfg=Config(), mass=None, *, controls=None):
     """Fit entirely inside a source split. mass = inverse per-cell sampling fraction."""
     if any(pd.isna(v).any() for v in (label, context, donor)):
         raise ValueError("Missing source metadata")
@@ -250,9 +254,18 @@ def fit(x, label, context, donor, args, seed, cfg=Config(), mass=None):
         local, model = _fit_base(x[src], y[src], c[src], k, seed + j + 1, args)
         features = torch.as_tensor(local.transform(x[held]), device=args.device)
         logits[b] = model(features)[0]
+    if controls is not None:
+        # Optional paired diagnostics see only source data, never the held-out pair.
+        controls(result, dev, val, design, logits)
     result.residual, trace = fit_correction(scaler.transform(x[dev]), logits, design, cfg)
+    return validate(result, trace, x[val], y[val], c[val], cfg)
+
+
+def validate(result, trace, x, y, c, cfg):
+    """Use exactly the same source-side veto for all residual objectives."""
+    info = result.info
     info.update(trained=True, initial=trace[0], final=min(trace), step=int(np.argmin(trace)))
-    base, new = [guard_scores(y[val], c[val], result.predict_proba(x[val], arm).argmax(1))
+    base, new = [guard_scores(y, c, result.predict_proba(x, arm).argmax(1))
                  for arm in ("erm", "candidate")]
     info.update(validation_erm=base, validation_candidate=new)
     if base is None:
