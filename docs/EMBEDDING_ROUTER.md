@@ -6,6 +6,9 @@ paper defaults. The primary comparison isolates LC-Reweight vs SCA-Align
 with projection off. A three-head check adds ERM. Each input is evaluated
 alone; actual selection never requires a second embedding or test samples.
 
+For the downside-focused follow-up, including equal-budget and identical-input
+controls, see [Alignment Risk Gate](ALIGNMENT_RISK.md).
+
 ## Scoring vs fitting
 
 ```python

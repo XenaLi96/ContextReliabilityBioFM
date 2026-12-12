@@ -17,7 +17,13 @@ def train_auto_sca(x_train, train_meta, x_target, axis, deployment, *, seed, rul
     """
     import train_support_calibrated_interventions as tr
 
-    if rule in ("embedding", "retrieval", "calibrated_geometry"):
+    if rule == "alignment_risk":
+        from alignment_risk_gate import AlignmentRiskGate
+
+        if not isinstance(selector, AlignmentRiskGate) or projection:
+            raise ValueError("Use a fitted AlignmentRiskGate and no projection")
+        plan = selector.plan(x_train, train_meta, axis)
+    elif rule in ("embedding", "retrieval", "calibrated_geometry"):
         from calibrated_geometry import GeometryCalibration
         from embedding_router import choose_embedding
 
