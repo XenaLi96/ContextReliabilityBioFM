@@ -116,6 +116,9 @@ Use `select_tissue_mitigation_replication.py` before cross-tissue runs, then
 `build_cellxgene_cross_tissue_formal_matrix.py` to verify that all selected
 tissue/model/context/method/seed combinations are present.
 
+For the paired check of overall accuracy versus worst-context changes
+and the separate image-head controls, see [Overall performance](OVERALL_PERFORMANCE.md).
+
 ## 6. Evaluate scientific consequences
 
 ```bash
