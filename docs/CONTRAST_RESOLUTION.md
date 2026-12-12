@@ -166,3 +166,56 @@ is a fallback-only analysis, not an estimate of intervention effectiveness.
   shared head per pair/seed. Count sign reversals after averaging estimates
   over seeds. Reference ties are reported, not reversals. Do not compare
   counts to leave-one-site logistic calibration as an intervention effect.
+
+## Projection versus context metadata
+
+Use the previous paths with a fresh private output directory AXES.
+The main protocol reuses the same source split, validation and supervised
+head, even when CRL's optional objective_context uses assay instead of study.
+Projection arms use plain ERM after removing the span of within-label
+donor-balanced offsets. Each label/context requires 20 cells and five donors.
+No target metadata are used for fitting. Group-level sampling masses are
+for abundance estimation and CRL only. The AG2 NK and BD cases are known
+stress cases, not prospective data. BD holds out the entire targeted assay
+and uses a study-stratified source validation split, not the historical
+all-training-donor recipe.
+
+```bash
+for key in paper05 paper07 ag_dataset_id_leave nk bd; do
+  for seed in {20260612..20260616}; do
+    run=("${common[@]}" --ag "$AG" --prepared "$PREPARED" --key "$key" --seed "$seed")
+    python scripts/check_projection_axes.py "${run[@]}" --out "$AXES/raw"
+    python scripts/check_protected_projection.py "${run[@]}" --out "$AXES/protected"
+  done
+done
+for extra in "" "--protected"; do
+  python scripts/summarize_projection_axes.py --out "$AXES" $extra
+  python scripts/check_projection_geometry.py --out "$AXES" --data "$DATA" \
+    --fm "$FM" --ag "$AG" $extra
+done
+```
+
+- Main arms: no projection, assay or study axis, random orthonormal directions
+  matching assay rank, two centroid shuffles, and both CRL objectives. The
+  shuffles permute donor/label/assay centroids among fixed slots within
+  labels or within study and label, retaining original support. The study of
+  each donor/label/assay block must be unique. One draw per seed and split;
+  these are negative controls, not permutation tests. Moved = fraction that
+  change assay, overlap = fraction of assay basis energy in each span.
+- The separate exploratory protected arm removes only the part of the assay
+  span orthogonalized against source lineage contrasts. Estimate one mean
+  paired difference per label pair within study and assay, requiring five
+  shared donors and 20 cells per label among them. Protecting these means
+  need not protect held-out populations. Compare only to its own refits.
+- In each summary, gains are positive for improvement. A pair is scored
+  after averaging over seeds; pairs sharing studies are correlated. The
+  lower of two study BAs is not the original leave-one worst BA. NK recall
+  (recall) covers the selected subgroup; recall_NK covers the whole test.
+  Distortion is absolute soft monocyte contrast error in pp. For NK/BD,
+  MAE is the average absolute soft composition error over donors and classes.
+- Lost = percent squared centroid distance removed within donor, study and
+  assay, using labels with five or more cells. Geometry checks hold out a
+  whole study and its donors, then compare complete two-assay by two-label
+  grids (at least five cells per corner) within each held donor. Average
+  fractional losses over edges, grids, then donors. This measures geometry
+  of frozen features, not a validated biological or causal effect.

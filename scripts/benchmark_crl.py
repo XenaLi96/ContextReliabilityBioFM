@@ -152,14 +152,20 @@ def projected(x, y, meta, test, args, seed):
     scaler = StandardScaler()
     train = scaler.fit_transform(x)
     basis, _ = assay_basis(train, meta)
+    yield from fit_projection(train, y, meta, scaler.transform(test), basis, args, seed)
+
+
+def fit_projection(train, y, meta, test, basis, args, seed, *, with_lc=True):
+    """Paired readouts on already standardized arrays; basis uses training only."""
     z, v = [torch.as_tensor(project(f, basis), device=args.device)
-            for f in (train, scaler.transform(test))]
+            for f in (train, test)]
     c = meta.dataset_id.to_numpy()
-    loss = objective(LC, y, c, meta.donor_id.to_numpy(), args)
+    if with_lc:
+        loss = objective(LC, y, c, meta.donor_id.to_numpy(), args)
     target = torch.as_tensor(y, device=args.device)
-    for key in ["projection", "projection_lc"]:
+    for key in (["projection", "projection_lc"] if with_lc else ["projection"]):
         torch.manual_seed(seed)
-        head = tr.ProjectorHead(x.shape[1], args.hidden_dim, args.proj_dim, len(np.unique(y)),
+        head = tr.ProjectorHead(train.shape[1], args.hidden_dim, args.proj_dim, len(np.unique(y)),
                                 len(np.unique(c)), args.dropout).to(args.device)
         opt = torch.optim.AdamW(head.parameters(), lr=args.lr, weight_decay=args.weight_decay)
         for batch in list(orders(len(y), args.batch_size, seed, args.epochs)):

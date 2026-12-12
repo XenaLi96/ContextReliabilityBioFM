@@ -204,7 +204,8 @@ def _fit_base(x, y, c, k, seed, args, batch_objective=None):
     return scaler, head.eval().requires_grad_(False)
 
 
-def fit(x, label, context, donor, args, seed, cfg=Config(), mass=None, *, controls=None):
+def fit(x, label, context, donor, args, seed, cfg=Config(), mass=None, *, controls=None,
+        objective_context=None):
     """Fit entirely inside a source split. mass = inverse per-cell sampling fraction."""
     if any(pd.isna(v).any() for v in (label, context, donor)):
         raise ValueError("Missing source metadata")
@@ -227,7 +228,15 @@ def fit(x, label, context, donor, args, seed, cfg=Config(), mass=None, *, contro
     if not valid_split:
         dev = np.arange(len(y))
     scaler, head = _fit_base(x[dev], y[dev], c[dev], k, seed, args)
-    design = Design(y[dev], c[dev], d[dev], mass[dev], k, cfg, args.device)
+    # Vary only the training objective. Splitting, the head and the validation
+    # veto still use the deployment axis, not the experimental context.
+    axis = c
+    if objective_context is not None:
+        axis = np.char.strip(np.asarray(objective_context, str))
+        if (axis.shape != c.shape or pd.isna(objective_context).any()
+                or np.isin(np.char.lower(axis), ["", "unknown", "nan"]).any()):
+            raise ValueError("Invalid objective context")
+    design = Design(y[dev], axis[dev], d[dev], mass[dev], k, cfg, args.device)
     info = dict(accepted=False, trained=False, n_dev=len(dev),
                 n_val=len(y)-len(dev), active=classes[design.active].tolist(),
                 n_cross=design.cross, donor_counts=[int(np.unique(d[dev]).size),
