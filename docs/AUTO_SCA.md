@@ -1,6 +1,8 @@
 # Choosing one downstream head before training
 
 This experimental selector is for **labeled frozen single-cell embeddings**.
+For a separate test with identical splits across encoders, see
+[embedding-only scores and matched controls](EMBEDDING_ROUTER.md).
 It neither fine-tunes a foundation model nor determines the best method
 from the model's name. It needs paired training features and metadata
 (label, donor_id, and the intended context axis); assay is also needed for

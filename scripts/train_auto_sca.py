@@ -17,7 +17,19 @@ def train_auto_sca(x_train, train_meta, x_target, axis, deployment, *, seed, rul
     """
     import train_support_calibrated_interventions as tr
 
-    if rule == "regime" and selector is None:
+    if rule in ("embedding", "retrieval", "calibrated_geometry"):
+        from calibrated_geometry import GeometryCalibration
+        from embedding_router import choose_embedding
+
+        if projection:
+            raise ValueError("Embedding-only diagnostics were evaluated without projection")
+        if rule == "calibrated_geometry" and isinstance(selector, GeometryCalibration):
+            plan = selector.plan(x_train, train_meta, axis)
+        elif rule in ("embedding", "retrieval") and selector is None:
+            plan = choose_embedding(x_train, train_meta, axis, rule=rule)
+        else:
+            raise ValueError("Only calibrated_geometry takes a fitted GeometryCalibration")
+    elif rule == "regime" and selector is None:
         plan = choose_by_regime(x_train, train_meta, axis, deployment, projection=projection)
     elif (rule == "direct" and selector is None) or (rule == "transfer" and selector is not None):
         plan = choose_sca(x_train, train_meta, axis, deployment,
