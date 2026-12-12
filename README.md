@@ -123,6 +123,8 @@ protocol boundaries are described in [AG2_PAPER_RECIPE.md](docs/AG2_PAPER_RECIPE
 That follow-up requires no API key or additional API calls.
 An exploratory [source-only projection study](docs/AG2_SUPPORT_PROJECTION.md)
 uses the same cached holdouts and adds a separate preprocessing control.
+The [paired transfer check](docs/PAPER_PROJECTION_TRANSFER.md) applies that
+fixed step to the original marrow and cross-tissue cell benchmarks.
 
 The recommended order is:
 
