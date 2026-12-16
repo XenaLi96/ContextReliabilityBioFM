@@ -1586,7 +1586,12 @@ def train_predict(
     diagnostic_prefix: Mapping[str, object] | None = None,
     weight_diagnostic_rows: List[Dict[str, object]] | None = None,
     epoch_diagnostic_rows: List[Dict[str, object]] | None = None,
+    positive_label: str | None = None,
 ) -> np.ndarray:
+    if positive_label is not None and method not in {
+        "erm_mlp", "label_context_reweight", "sca_lite", "group_dro", "context_reweight"
+    }:
+        raise ValueError("Probability output requires a fixed classification recipe.")
     if method in {"sca_align_tuned", "group_dro_tuned"}:
         return train_predict_validation_tuned(
             x_train,
@@ -1825,6 +1830,14 @@ def train_predict(
             model.train()
 
     model.eval()
+    if positive_label is not None:
+        column = label_encoder.transform([positive_label])[0]
+        with torch.inference_mode():
+            scores = []
+            for batch in np.array_split(x_test, max(1, int(np.ceil(len(x_test) / args.batch_size)))):
+                logits, _, _ = model(torch.as_tensor(batch, dtype=torch.float32, device=args.device))
+                scores.append(logits.softmax(dim=1)[:, column].cpu().numpy())
+        return np.concatenate(scores)
     return predict_model_labels(model, x_test, args.batch_size, args.device, label_encoder)
 
 

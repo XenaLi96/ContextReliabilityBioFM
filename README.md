@@ -135,6 +135,20 @@ The [contrast resolution pilot](docs/CONTRAST_RESOLUTION.md) uses a
 source-only correction to measure biological differences across contexts.
 It includes paired ERM comparisons, validation fallback and joint study holdouts.
 
+The [colon tissue-state pilot](docs/COLON_STATE.md) tests a different target:
+normal versus tubular adenoma tissue on the same cached colon embeddings.
+Use the original selected-cell table, and point `FM_ROOT` to the directory
+containing `geneformer_v1_colon/` and `scgpt_continual_colon/`, each with
+matching `metadata.csv` and the respective embedding archive. Run on CPU:
+
+```bash
+python scripts/fit_colon_state.py --metadata "$COLON_CSV" --fm "$FM_ROOT" --out results/colon/checkpoints --workers 4
+python scripts/score_colon_state.py --metadata "$COLON_CSV" --out results/colon
+```
+
+Keep per-cell checkpoints private. Use a fresh output directory, and score
+with the same source revision: the scorer verifies protocol and code hashes.
+
 The recommended order is:
 
 1. prepare provider metadata and frozen embeddings;
